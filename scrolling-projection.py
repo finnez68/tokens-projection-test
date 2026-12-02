@@ -8,13 +8,9 @@ PANEL_W, HEIGHT = 500, 600
 WINDOW_W = PANEL_W * 2
 FPS = 60
 
-BG_COLOR = (13, 17, 23)
+BG_COLOR = (0, 0, 0)
 TEXT_COLORS = [
-    (245, 245, 245),
-    (220, 220, 220),
-    (192, 192, 192),
-    (169, 169, 169),
-    (139, 148, 158),
+    (0, 255, 0)
 ]
 SAMPLE_TOKENS = [
     "the", "and", "data", "01", "fn()", "->",
