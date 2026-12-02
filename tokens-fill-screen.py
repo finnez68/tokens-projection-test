@@ -3,9 +3,13 @@ import pygame
 
 WIDTH, HEIGHT = 1000, 600
 FPS = 60
-BG_COLOR = (255, 255, 255)
+BG_COLOR = (13, 17, 23)
 TEXT_COLORS = [
-    (0, 0, 0)
+    (245, 245, 245),
+    (220, 220, 220),
+    (192, 192, 192),
+    (169, 169, 169),
+    (139, 148, 158),
 ]
 SAMPLE_TOKENS = [
     "the", "and", "data", "01", "fn()", "->",
@@ -13,6 +17,7 @@ SAMPLE_TOKENS = [
 ]
 
 MARGIN_X = 18
+TOP_MARGIN = 42
 MARGIN_BOTTOM = 12
 TOKEN_GAP = 10
 
@@ -20,14 +25,17 @@ TOKEN_GAP = 10
 def main():
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
-    pygame.display.set_caption("Scrolling Token Stream")
+    pygame.display.set_caption("Top-Down Scrolling Token Stream")
     clock = pygame.time.Clock()
 
     token_font = pygame.font.SysFont("monospace", 16)
     ui_font = pygame.font.SysFont("sans-serif", 16)
 
     line_height = token_font.get_linesize() + 5
-    visible_rows = max(1, (HEIGHT - MARGIN_BOTTOM) // line_height)
+    visible_rows = max(
+        1,
+        (HEIGHT - TOP_MARGIN - MARGIN_BOTTOM) // line_height
+    )
 
     # Each entry is (rendered_surface, x, y).
     tokens = []
@@ -35,7 +43,7 @@ def main():
     tokens_per_second = 30.0
     spawn_accumulator = 0.0
 
-    # Row 0 is the bottom row; rows increase upward.
+    # Row 0 is at the top; row numbers increase downward.
     current_row = 0
     cursor_x = MARGIN_X
 
@@ -45,16 +53,16 @@ def main():
         if current_row < visible_rows - 1:
             current_row += 1
         else:
-            # The screen is full: move all existing tokens up one row.
+            # Screen is full: scroll existing tokens up one row.
             moved_tokens = []
             for surface, x, y in tokens:
                 new_y = y - line_height
-                if new_y + surface.get_height() > 0:
+                if new_y + surface.get_height() > TOP_MARGIN:
                     moved_tokens.append((surface, x, new_y))
             tokens = moved_tokens
 
-            # Start writing on a fresh row at the bottom.
-            current_row = 0
+            # Continue on a fresh row at the bottom.
+            current_row = visible_rows - 1
 
         cursor_x = MARGIN_X
 
@@ -68,9 +76,7 @@ def main():
         if cursor_x + surface.get_width() > WIDTH - MARGIN_X:
             start_next_row()
 
-        y = HEIGHT - MARGIN_BOTTOM - token_font.get_linesize()
-        y -= current_row * line_height
-
+        y = TOP_MARGIN + current_row * line_height
         tokens.append((surface, cursor_x, y))
         cursor_x += surface.get_width() + TOKEN_GAP
 
@@ -88,7 +94,6 @@ def main():
                 elif event.key == pygame.K_DOWN:
                     tokens_per_second = max(1.0, tokens_per_second - 5.0)
                 elif event.key == pygame.K_SPACE:
-                    # Add a burst of tokens.
                     for _ in range(40):
                         add_token()
 
@@ -102,7 +107,6 @@ def main():
         for surface, x, y in tokens:
             screen.blit(surface, (x, y))
 
-        # HUD
         hud = ui_font.render(
             f"Rate: {int(tokens_per_second)} tokens/sec  [UP / DOWN]    "
             "Press [SPACE] for a burst",
@@ -118,3 +122,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
