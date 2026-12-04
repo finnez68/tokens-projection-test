@@ -5,6 +5,7 @@ pkgs.mkShell {
 		(pkgs.python3.withPackages (ps: with ps; [
 			pygame
 			opencv4
+			openai
 		]))
 	];
 }
