@@ -27,7 +27,7 @@ web:
 display:
   panel_width: 700
   height: 600
-  font_path: "assets/MPLUSCodeLatin-VariableFont_wdth,wght.ttf"
+  font_path: "assets/M+CodeLat60NerdFontMono-Regular.ttf"
   font_size: 16
 
 Set llm.base_url to your provider’s OpenAI-compatible API base URL, and llm.model to a model that provider supports. The app’s computer must be able to reach that URL. For a model server running on the same computer, use its local address; for one running elsewhere, use that server’s reachable IP or hostname.
