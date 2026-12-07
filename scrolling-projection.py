@@ -64,9 +64,11 @@ def make_font(size):
 
 def main():
     pygame.init()
-    screen = pygame.display.set_mode((WINDOW_W, HEIGHT))
+    screen = pygame.display.set_mode((PANEL_W, HEIGHT))
     pygame.display.set_caption("LLM Projection Mapping Preview")
     clock = pygame.time.Clock()
+
+
 
     token_font = make_font(TOKEN_FONT_SIZE)
     ui_font = pygame.font.SysFont("serif", 14)
@@ -270,12 +272,15 @@ def main():
 
     # Start the model request without blocking Pygame's animation.
     # threading.Thread(target=stream_model_reply, daemon=True).start()
+    
+    print("C: calibrate  R reset  Esc/q quit")
 
     running = True
     while running:
         clock.tick(FPS)
 
         for event in pygame.event.get():
+
             if event.type == pygame.QUIT:
                 running = False
 
@@ -295,14 +300,8 @@ def main():
                     picked_points = []
                     print("Preview shape reset.")
 
-            elif (
-                event.type == pygame.MOUSEBUTTONDOWN
-                and calibrating
-                and event.pos[0] >= PANEL_W
-            ):
-                # Convert full-window mouse coordinates to right-panel ones.
-                x = event.pos[0] - PANEL_W
-                y = event.pos[1]
+            elif event.type == pygame.MOUSEBUTTONDOWN and calibrating:
+                x, y = event.pos
                 picked_points.append([x, y])
                 print(f"Selected point {len(picked_points)}: ({x}, {y})")
 
@@ -366,19 +365,19 @@ def main():
                 (
                     cursor_x,
                     cursor_y,
-                    12,
+                    8,
                     token_font.get_linesize(),
                 ),
             )
         
 
-        status = "Streaming..." if not stream_finished else "Stream finished"
-        hud = ui_font.render(
-            f"{status} | C: calibrate  R: reset  Esc: quit",
-            True,
-            (201, 209, 217),
-        )
-        scene.blit(hud, (MARGIN_X, 10))
+        # status = "Streaming..." if not stream_finished else "Stream finished"
+        # hud = ui_font.render(
+        #     f"{status} | C: calibrate  R: reset  Esc: quit",
+        #     True,
+        #     (201, 209, 217),
+        # )
+        # scene.blit(hud, (MARGIN_X, 10))
 
         # Perspective-warp the original panel for the right preview.
         source = surface_to_bgr(scene)
@@ -409,8 +408,7 @@ def main():
                 2,
             )
 
-        screen.blit(scene, (0, 0))
-        screen.blit(bgr_to_surface(warped), (PANEL_W, 0))
+        screen.blit(bgr_to_surface(warped), (0, 0))
         pygame.draw.line(
             screen,
             (220, 220, 220),
