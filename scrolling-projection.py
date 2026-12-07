@@ -24,8 +24,7 @@ TOKEN_FONT_SIZE = display_config["font_size"]
 TAILSCALE_IP = "100.92.86.53"
 WEB_PORT = 5000
 
-# Each panel is 500 x 600; the full window is 1000 x 600.
-PANEL_W, HEIGHT = 700, 600
+PANEL_W, HEIGHT = 1000, 800
 WINDOW_W = PANEL_W * 2
 FPS = 60
 
@@ -35,7 +34,7 @@ TEXT_COLORS = [
 ]
 
 FONT_PATH = "assets/MPLUSCodeLatin-VariableFont_wdth,wght.ttf"
-TOKEN_FONT_SIZE = 16
+TOKEN_FONT_SIZE = 32
 
 MARGIN_X = 10
 TOP_MARGIN = 42
@@ -104,7 +103,7 @@ def main():
 
     client = OpenAI(
         base_url=llm_config["base_url"],
-        api_key=os.environ.get(llm_config["api_key_env_var"], llm_config["api_key"])
+        api_key=os.environ.get("OPENAI_API_KEY") or "not needed"
     )
 
     app = Flask(__name__)
@@ -172,7 +171,7 @@ def main():
         def stream_reply():
             try:
                 response = client.chat.completions.create(
-                    model="qwen2.5:0.5b",
+                    model=llm_config["model"],
                     messages=[{"role": "user", "content": prompt}],
                     stream=True,
                 )

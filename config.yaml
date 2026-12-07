@@ -3,11 +3,11 @@ llm:
   model: "qwen2.5:0.5b"
 
 web:
-  host: "127.0.0.1"
+  host: "100.92.86.53"
   port: 5000
 
 display:
   panel_width: 700
   height: 600
   font_path: "assets/MPLUSCodeLatin-VariableFont_wdth,wght.ttf"
-  font_size: 16
+  font_size: 32
