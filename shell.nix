@@ -6,6 +6,7 @@ pkgs.mkShell {
 			pygame
 			opencv4
 			openai
+			flask
 		]))
 	];
 }

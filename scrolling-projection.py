@@ -1,10 +1,13 @@
 import queue
-import threading
-
 import cv2
 import numpy as np
 import pygame
 from openai import OpenAI
+from flask import Flask, Response, jsonify, request
+from threading import Lock, Thread
+
+TAILSCALE_IP = "100.92.86.53"
+WEB_PORT = 5000
 
 # Each panel is 500 x 600; the full window is 1000 x 600.
 PANEL_W, HEIGHT = 500, 600
@@ -62,7 +65,7 @@ def main():
     clock = pygame.time.Clock()
 
     token_font = make_font(TOKEN_FONT_SIZE)
-    ui_font = pygame.font.SysFont("sans-serif", 14)
+    ui_font = pygame.font.SysFont("serif", 14)
 
     scene = pygame.Surface((PANEL_W, HEIGHT))
     line_height = token_font.get_linesize() + 4
@@ -76,6 +79,115 @@ def main():
     cursor_x = MARGIN_X
 
     incoming_text = queue.Queue()
+    generation_lock = Lock()
+
+    client = OpenAI(
+        base_url=f"http://{TAILSCALE_IP}:11434/v1",
+        api_key="ollama",
+    )
+
+    app = Flask(__name__)
+
+    @app.get("/")
+    def home():
+        return """
+        <!doctype html>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Prompt local model</title>
+        <h2>Prompt the local model</h2>
+        <form id="form">
+        <input id="prompt" placeholder="Type a prompt" required
+                style="width:95%;padding:12px;font-size:16px">
+        <button style="padding:12px">Send</button>
+        </form>
+        <pre id="output" style="white-space:pre-wrap"></pre>
+        <script>
+        const form = document.getElementById("form");
+        const input = document.getElementById("prompt");
+        const output = document.getElementById("output");
+
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            output.textContent = "";
+
+            const response = await fetch("/generate", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({prompt: input.value})
+            });
+
+            if (!response.ok) {
+            output.textContent = await response.text();
+            return;
+            }
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+
+            while (true) {
+            const {value, done} = await reader.read();
+            if (done) break;
+            output.textContent += decoder.decode(value, {stream: true});
+            }
+
+            output.textContent += decoder.decode();
+        });
+        </script>
+        """
+
+    @app.post("/generate")
+    def generate():
+        data = request.get_json(silent=True) or {}
+        prompt = data.get("prompt", "").strip()
+
+        if not prompt:
+            return "Enter a prompt.", 400
+
+        if not generation_lock.acquire(blocking=False):
+            return "A response is already being generated.", 409
+
+        incoming_text.put(("start", None))
+
+        def stream_reply():
+            try:
+                response = client.chat.completions.create(
+                    model="qwen2.5:0.5b",
+                    messages=[{"role": "user", "content": prompt}],
+                    stream=True,
+                )
+
+                for chunk in response:
+                    if chunk.choices:
+                        text = chunk.choices[0].delta.content
+                        if text:
+                            incoming_text.put(("text", text))
+                            yield text
+
+            except Exception as exc:
+                error_text = f"\n[Model error: {exc}]"
+                incoming_text.put(("text", error_text))
+                yield error_text
+
+            finally:
+                incoming_text.put(("end", None))
+                generation_lock.release()
+
+        return Response(
+            stream_reply(),
+            mimetype="text/plain",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    Thread(
+        target=lambda: app.run(
+            host=TAILSCALE_IP,
+            port=WEB_PORT,
+            threaded=True,
+            use_reloader=False,
+        ),
+        daemon=True,
+    ).start()
+
     text_buffer = ""
     stream_finished = False
 
@@ -117,36 +229,36 @@ def main():
         tokens.append((text_surface, cursor_x, y))
         cursor_x += text_surface.get_width() + TOKEN_GAP
 
-    def stream_model_reply():
-        """Read Ollama's OpenAI-compatible streaming response in a worker."""
-        try:
-            client = OpenAI(
-                base_url="http://127.0.0.1:11434/v1",
-                api_key="ollama",  # Ollama accepts a placeholder locally.
-            )
+    # def stream_model_reply():
+    #     """Read Ollama's OpenAI-compatible streaming response in a worker."""
+    #     try:
+    #         client = OpenAI(
+    #             base_url="http://100.92.86.53:11434/v1",  # Ollama's local API endpoint.
+    #             api_key="ollama",  # Ollama accepts a placeholder locally.
+    #         )
 
-            response = client.chat.completions.create(
-                model="qwen2.5:0.5b",
-                messages=[{"role": "user", "content": PROMPT}],
-                stream=True,
-            )
+    #         response = client.chat.completions.create(
+    #             model="qwen2.5:0.5b",
+    #             messages=[{"role": "user", "content": PROMPT}],
+    #             stream=True,
+    #         )
 
-            for chunk in response:
-                if not chunk.choices:
-                    continue
+    #         for chunk in response:
+    #             if not chunk.choices:
+    #                 continue
 
-                text = chunk.choices[0].delta.content
-                if text:
-                    incoming_text.put(text)
+    #             text = chunk.choices[0].delta.content
+    #             if text:
+    #                 incoming_text.put(text)
 
-        except Exception as exc:
-            incoming_text.put(f"[Connection error: {exc}]")
-        finally:
-            # Tells the Pygame loop the response is complete.
-            incoming_text.put(None)
+    #     except Exception as exc:
+    #         incoming_text.put(f"[Connection error: {exc}]")
+    #     finally:
+    #         # Tells the Pygame loop the response is complete.
+    #         incoming_text.put(None)
 
     # Start the model request without blocking Pygame's animation.
-    threading.Thread(target=stream_model_reply, daemon=True).start()
+    # threading.Thread(target=stream_model_reply, daemon=True).start()
 
     running = True
     while running:
@@ -192,15 +304,29 @@ def main():
         # Read all text chunks currently waiting in the queue.
         while True:
             try:
-                chunk = incoming_text.get_nowait()
+                kind, value = incoming_text.get_nowait()
             except queue.Empty:
                 break
 
-            if chunk is None:
-                stream_finished = True
-                break
+            if kind == "start":
+                text_buffer = ""
+                stream_finished = False
 
-            text_buffer += chunk
+            elif kind == "text":
+                text_buffer += value
+
+                words = text_buffer.split()
+                if len(words) > 1:
+                    for word in words[:-1]:
+                        add_text_token(word)
+                    text_buffer = words[-1]
+
+            elif kind == "end":
+                for word in text_buffer.split():
+                    add_text_token(word)
+                text_buffer = ""
+                stream_finished = True
+
 
         # Display complete words. Keep a possibly incomplete final word
         # until another chunk arrives; flush it when the stream finishes.
@@ -267,6 +393,8 @@ def main():
             2,
         )
         pygame.display.flip()
+
+        
 
     pygame.quit()
 
