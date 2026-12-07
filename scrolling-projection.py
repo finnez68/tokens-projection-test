@@ -27,7 +27,11 @@ TOP_MARGIN = 42
 MARGIN_BOTTOM = 12
 TOKEN_GAP = 7
 
-PROMPT = "Write a 500 words long summary of the plot of Terminator 2."
+cursor_visible = True
+cursor_timer = 0
+CURSOR_BLINK_MS = 500
+CURSOR_WIDTH = 12
+CURSOR_HEIGHT = 60
 
 # Right-panel calibration points, in this order:
 # top-left, top-right, bottom-right, bottom-left.
@@ -203,10 +207,10 @@ def main():
         else:
             # Move existing text up one row.
             moved_tokens = []
-            for surface, x, y in tokens:
+            for surface, x, y, label in tokens:
                 new_y = y - line_height
                 if new_y + surface.get_height() > TOP_MARGIN:
-                    moved_tokens.append((surface, x, new_y))
+                    moved_tokens.append((surface, x, new_y, label))
             tokens = moved_tokens
             current_row = visible_rows - 1
 
@@ -218,15 +222,22 @@ def main():
         if not label:
             return
 
-        text_surface = token_font.render(
-            label, True, TEXT_COLORS[0]
-        )
-
-        if cursor_x + text_surface.get_width() > PANEL_W - MARGIN_X:
+        if cursor_x + token_font.size(label)[0] > PANEL_W - MARGIN_X:
             start_next_row()
 
+        # Recolor the previous latest word to the regular text color.
+        if tokens:
+            _, old_x, old_y, old_label = tokens[-1]
+            tokens[-1] = (
+                token_font.render(old_label, True, TEXT_COLORS[0]),
+                old_x,
+                old_y,
+                old_label,
+            )
+
+        text_surface = token_font.render(label, True, (255, 255, 255))
         y = TOP_MARGIN + current_row * line_height
-        tokens.append((text_surface, cursor_x, y))
+        tokens.append((text_surface, cursor_x, y, label))
         cursor_x += text_surface.get_width() + TOKEN_GAP
 
     # def stream_model_reply():
@@ -343,8 +354,23 @@ def main():
 
         # Draw the original scrolling text on the left.
         scene.fill(BG_COLOR)
-        for text_surface, x, y in tokens:
+        for text_surface, x, y, _label in tokens:
             scene.blit(text_surface, (x, y))
+
+        cursor_visible = (pygame.time.get_ticks() // 500) % 2 == 0
+        if cursor_visible:
+            cursor_y = TOP_MARGIN + current_row * line_height
+            pygame.draw.rect(
+                scene,
+                TEXT_COLORS[0],
+                (
+                    cursor_x,
+                    cursor_y,
+                    12,
+                    token_font.get_linesize(),
+                ),
+            )
+        
 
         status = "Streaming..." if not stream_finished else "Stream finished"
         hud = ui_font.render(
