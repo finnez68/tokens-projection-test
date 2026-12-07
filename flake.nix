@@ -14,6 +14,7 @@
         ps.numpy
         ps.openai
         ps.flask
+        ps.pyyaml
       ]);
     in {
       devShells.${system}.default = pkgs.mkShell {

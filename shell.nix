@@ -7,6 +7,7 @@ pkgs.mkShell {
 			opencv4
 			openai
 			flask
+			pyyaml
 		]))
 	];
 }
