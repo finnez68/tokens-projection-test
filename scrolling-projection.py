@@ -33,7 +33,7 @@ TEXT_COLORS = [
     (0, 255, 0),  # Green
 ]
 
-FONT_PATH = "assets/MPLUSCodeLatin-VariableFont_wdth,wght.ttf"
+FONT_PATH = "assets/M+CodeLat60NerdFontMono-Regular.ttf"
 TOKEN_FONT_SIZE = 32
 
 MARGIN_X = 10
