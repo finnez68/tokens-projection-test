@@ -10,7 +10,7 @@ TAILSCALE_IP = "100.92.86.53"
 WEB_PORT = 5000
 
 # Each panel is 500 x 600; the full window is 1000 x 600.
-PANEL_W, HEIGHT = 500, 600
+PANEL_W, HEIGHT = 700, 600
 WINDOW_W = PANEL_W * 2
 FPS = 60
 
