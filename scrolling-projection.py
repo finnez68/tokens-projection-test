@@ -5,6 +5,21 @@ import pygame
 from openai import OpenAI
 from flask import Flask, Response, jsonify, request
 from threading import Lock, Thread
+import os
+import yaml
+
+with open("config.yaml", encoding="utf-8") as f:
+    config = yaml.safe_load(f)
+
+llm_config = config["llm"]
+web_config = config["web"]
+display_config = config["display"]
+
+PANEL_W = display_config["panel_width"]
+HEIGHT = display_config["height"]
+FONT_PATH = display_config["font_path"]
+TOKEN_FONT_SIZE = display_config["font_size"]
+
 
 TAILSCALE_IP = "100.92.86.53"
 WEB_PORT = 5000
@@ -88,8 +103,8 @@ def main():
     generation_lock = Lock()
 
     client = OpenAI(
-        base_url=f"http://{TAILSCALE_IP}:11434/v1",
-        api_key="ollama",
+        base_url=llm_config["base_url"],
+        api_key=os.environ.get(llm_config["api_key_env_var"], llm_config["api_key"])
     )
 
     app = Flask(__name__)
@@ -186,8 +201,8 @@ def main():
 
     Thread(
         target=lambda: app.run(
-            host=TAILSCALE_IP,
-            port=WEB_PORT,
+            host=web_config["host"],
+            port=web_config["port"],
             threaded=True,
             use_reloader=False,
         ),
