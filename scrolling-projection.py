@@ -114,13 +114,77 @@ def main():
         <!doctype html>
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Prompt local model</title>
+
+        <style>
+        :root {
+            color-scheme: dark;
+            --green: #39ff14;
+            --green-dim: #1ea80c;
+            --black: #000;
+            --panel: #080c08;
+        }
+
+        body {
+            margin: 0;
+            padding: 24px;
+            background: var(--black);
+            color: var(--green);
+            font-family: "MS Plus Code Latin", monospace;
+        }
+
+        h2 {
+            margin-top: 0;
+            color: var(--green);
+        }
+
+        input, button {
+            box-sizing: border-box;
+            padding: 12px;
+            border: 1px solid var(--green-dim);
+            border-radius: 4px;
+            background: var(--panel);
+            color: var(--green);
+            font: inherit;
+        }
+
+        input {
+            width: 95%;
+            margin-bottom: 10px;
+        }
+
+        input::placeholder {
+            color: var(--green-dim);
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: var(--green);
+            color: var(--black);
+        }
+
+        input:focus, button:focus-visible {
+            outline: 2px solid var(--green);
+            outline-offset: 2px;
+        }
+
+        #output {
+            white-space: pre-wrap;
+            color: var(--green);
+        }
+        </style>
+
         <h2>Prompt the local model</h2>
+
         <form id="form">
-        <input id="prompt" placeholder="Type a prompt" required
-                style="width:95%;padding:12px;font-size:16px">
-        <button style="padding:12px">Send</button>
+        <input id="prompt" placeholder="Type a prompt" required>
+        <button type="submit">Send</button>
         </form>
-        <pre id="output" style="white-space:pre-wrap"></pre>
+
+        <pre id="output"></pre>
+
         <script>
         const form = document.getElementById("form");
         const input = document.getElementById("prompt");
@@ -132,8 +196,8 @@ def main():
 
             const response = await fetch("/generate", {
             method: "POST",
-            headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({prompt: input.value})
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt: input.value })
             });
 
             if (!response.ok) {
@@ -145,15 +209,16 @@ def main():
             const decoder = new TextDecoder();
 
             while (true) {
-            const {value, done} = await reader.read();
+            const { value, done } = await reader.read();
             if (done) break;
-            output.textContent += decoder.decode(value, {stream: true});
+            output.textContent += decoder.decode(value, { stream: true });
             }
 
             output.textContent += decoder.decode();
         });
         </script>
         """
+
 
     @app.post("/generate")
     def generate():
@@ -255,37 +320,6 @@ def main():
         y = TOP_MARGIN + current_row * line_height
         tokens.append((text_surface, cursor_x, y, label))
         cursor_x += text_surface.get_width() + TOKEN_GAP
-
-    # def stream_model_reply():
-    #     """Read Ollama's OpenAI-compatible streaming response in a worker."""
-    #     try:
-    #         client = OpenAI(
-    #             base_url="http://100.92.86.53:11434/v1",  # Ollama's local API endpoint.
-    #             api_key="ollama",  # Ollama accepts a placeholder locally.
-    #         )
-
-    #         response = client.chat.completions.create(
-    #             model="qwen2.5:0.5b",
-    #             messages=[{"role": "user", "content": PROMPT}],
-    #             stream=True,
-    #         )
-
-    #         for chunk in response:
-    #             if not chunk.choices:
-    #                 continue
-
-    #             text = chunk.choices[0].delta.content
-    #             if text:
-    #                 incoming_text.put(text)
-
-    #     except Exception as exc:
-    #         incoming_text.put(f"[Connection error: {exc}]")
-    #     finally:
-    #         # Tells the Pygame loop the response is complete.
-    #         incoming_text.put(None)
-
-    # Start the model request without blocking Pygame's animation.
-    # threading.Thread(target=stream_model_reply, daemon=True).start()
     
     print("C: calibrate  R reset  Esc/q quit")
 
@@ -383,15 +417,6 @@ def main():
                     token_font.get_linesize(),
                 ),
             )
-        
-
-        # status = "Streaming..." if not stream_finished else "Stream finished"
-        # hud = ui_font.render(
-        #     f"{status} | C: calibrate  R: reset  Esc: quit",
-        #     True,
-        #     (201, 209, 217),
-        # )
-        # scene.blit(hud, (MARGIN_X, 10))
 
         # Perspective-warp the original panel for the right preview.
         source = surface_to_bgr(scene)
@@ -431,8 +456,6 @@ def main():
             2,
         )
         pygame.display.flip()
-
-        
 
     pygame.quit()
 
