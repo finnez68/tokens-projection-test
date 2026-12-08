@@ -103,7 +103,7 @@ def main():
 
     client = OpenAI(
         base_url=llm_config["base_url"],
-        api_key=os.environ.get("OPENAI_API_KEY") or "not needed"
+        api_key=llm_config["api_key"] or "not needed"
     )
 
     app = Flask(__name__)
@@ -183,40 +183,69 @@ def main():
         <button type="submit">Send</button>
         </form>
 
-        <pre id="output"></pre>
-
+        <pre id="output" style="white-space:pre-wrap"></pre>
+        <iframe
+        id="preview"
+        title="Generated website preview"
+        sandbox="allow-scripts"
+        style="display:none;width:100%;height:600px;border:1px solid #1ea80c;margin-top:16px;background:white">
+        </iframe>
+`
         <script>
-        const form = document.getElementById("form");
-        const input = document.getElementById("prompt");
-        const output = document.getElementById("output");
+            const form = document.getElementById("form");
+            const input = document.getElementById("prompt");
+            const output = document.getElementById("output");
+            const preview = document.getElementById("preview");
 
-        form.addEventListener("submit", async (event) => {
-            event.preventDefault();
-            output.textContent = "";
+            form.addEventListener("submit", async (event) => {
+                event.preventDefault();
 
-            const response = await fetch("/generate", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ prompt: input.value })
+                output.textContent = "";
+                preview.srcdoc = "";
+                preview.style.display = "none";
+
+                try {
+                const response = await fetch("/generate", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ prompt: input.value })
+                });
+
+                if (!response.ok) {
+                    output.textContent = await response.text();
+                    return;
+                }
+
+                if (!response.body) {
+                    output.textContent = "The server returned no response body.";
+                    return;
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    output.textContent += decoder.decode(value, { stream: true });
+                }
+
+                output.textContent += decoder.decode();
+
+                const html = output.textContent.trim();
+                const page = html
+                    .replace(/^```(?:html)?\s*/i, "")
+                    .replace(/\s*```$/, "");
+
+                if (/<html[\s>]|<!doctype html/i.test(page)) {
+                    preview.srcdoc = page;
+                    preview.style.display = "block";
+                }
+                } catch (error) {
+                output.textContent = `Request failed: ${error.message}`;
+                }
             });
-
-            if (!response.ok) {
-            output.textContent = await response.text();
-            return;
-            }
-
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder();
-
-            while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            output.textContent += decoder.decode(value, { stream: true });
-            }
-
-            output.textContent += decoder.decode();
-        });
-        </script>
+            </script>
         """
 
 
