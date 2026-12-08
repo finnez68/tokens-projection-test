@@ -120,14 +120,14 @@ def main():
             color-scheme: dark;
             --green: #39ff14;
             --green-dim: #1ea80c;
-            --black: #000;
-            --panel: #080c08;
+            --white: #ffffff;
+            --panel: #ffffff;
         }
 
         body {
             margin: 0;
             padding: 24px;
-            background: var(--black);
+            background: var(--white);
             color: var(--green);
             font-family: "MS Plus Code Latin", monospace;
         }
@@ -162,7 +162,7 @@ def main():
 
         button:hover {
             background: var(--green);
-            color: var(--black);
+            color: var(--white);
         }
 
         input:focus, button:focus-visible {
@@ -176,7 +176,7 @@ def main():
         }
         </style>
 
-        <h2>Prompt the local model</h2>
+        <h2>Prompt the model</h2>
 
         <form id="form">
         <input id="prompt" placeholder="Type a prompt" required>
@@ -228,9 +228,12 @@ def main():
                     const { value, done } = await reader.read();
                     if (done) break;
                     output.textContent += decoder.decode(value, { stream: true });
+                    window.scrollTo(0, document.documentElement.scrollHeight);
+
                 }
 
                 output.textContent += decoder.decode();
+                window.scrollTo(0, document.documentElement.scrollHeight);
 
                 const html = output.textContent.trim();
                 const page = html
